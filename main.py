@@ -60,7 +60,7 @@ def handle(msg, bot):
         return
     messages = [{"role": "system", "content": SYSTEM}, *history[key], {"role": "user", "content": text[:4000]}]
     try:
-        result = post(OLLAMA + "/api/chat", {"model": MODEL, "messages": messages, "stream": False, "think": False}, 240)
+        result = post(OLLAMA + "/api/chat", {"model": MODEL, "messages": messages, "stream": False, "think": False, "options": {"num_ctx": 2048}}, 240)
         answer = result["message"]["content"].strip()
         if not answer:
             raise ValueError("Empty model response")
