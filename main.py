@@ -2,13 +2,15 @@ import json
 import logging
 import os
 import time
+import subprocess
+import atexit
 import urllib.request
 import urllib.error
 from collections import defaultdict, deque
 
 TOKEN = os.environ["BOT_TOKEN"]
 OLLAMA = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
-MODEL = os.getenv("OLLAMA_MODEL", "qwen3:1.7b")
+MODEL = os.getenv("OLLAMA_MODEL", "qwen3:0.6b")
 SYSTEM = os.getenv("SYSTEM_PROMPT", "Ты Айзен, дружелюбный помощник в Telegram. Отвечай на языке пользователя, понятно и по делу.")
 history = defaultdict(lambda: deque(maxlen=12))
 logging.basicConfig(level=logging.INFO)
@@ -89,5 +91,26 @@ def main():
             logging.warning("Polling failed: %s", type(exc).__name__)
             time.sleep(5)
 
+def start_ollama():
+    os.makedirs(os.getenv("OLLAMA_MODELS", "/app/data/ollama"), exist_ok=True)
+    proc = subprocess.Popen(["ollama", "serve"])
+    def stop():
+        if proc.poll() is None:
+            proc.terminate()
+    atexit.register(stop)
+    for _ in range(60):
+        if proc.poll() is not None:
+            raise RuntimeError("Ollama exited during startup")
+        try:
+            with urllib.request.urlopen(OLLAMA + "/api/tags", timeout=2):
+                break
+        except (urllib.error.URLError, TimeoutError):
+            time.sleep(1)
+    else:
+        raise RuntimeError("Ollama startup timed out")
+    logging.info("Checking model %s", MODEL)
+    subprocess.run(["ollama", "pull", MODEL], check=True)
+
 if __name__ == "__main__":
+    start_ollama()
     main()
