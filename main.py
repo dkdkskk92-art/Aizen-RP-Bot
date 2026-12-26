@@ -68,7 +68,8 @@ def handle(msg, bot):
         history[key].append({"role": "assistant", "content": answer})
         send(chat, answer, mid)
     except Exception as exc:
-        logging.warning("AI request failed: %s", type(exc).__name__)
+        reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+        logging.warning("AI request failed: %s: %s", type(exc).__name__, reason)
         send(chat, "Не удалось получить ответ от ИИ. Попробуй позже.", mid)
 
 def main():
